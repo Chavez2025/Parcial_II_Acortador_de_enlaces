@@ -1,0 +1,26 @@
+{
+  "collection": "link_metadata",
+  "documents": [
+    {
+      "_id": "ABC123",
+      "enlaceAcortado": "ABC123",
+      "enlaceImagen": "https://images.ejemplo.com/tecnologia/javascript.jpg",
+      "descripcion": "Curso completo de JavaScript avanzado con ejemplos prácticos y ejercicios interactivos para programadores que desean mejorar sus habilidades"
+    },
+    {
+      "_id": "XYZ789",
+      "enlaceAcortado": "XYZ789",
+      "enlaceImagen": "https://images.ejemplo.com/desarrollo/python.png",
+      "descripcion": "Tutorial básico de Python para principiantes con notas sobre instalación y uso de librerías estándar de la comunidad"
+    },
+    {
+      "_id": "DEF456",
+      "enlaceAcortado": "DEF456",
+      "enlaceImagen": "https://images.ejemplo.com/frameworks/spring-boot.jpg",
+      "descripcion": "Guía práctica de Spring Boot 3 con arquitectura hexagonal, inyección de dependencias y configuración de múltiples bases de datos"
+    }
+  ],
+  "instruuciones": "Para cargar estos documentos en MongoDB, ejecuta:",
+  "comando_mongoimport": "mongoimport --uri mongodb://localhost:27017/link_shortener_db --collection link_metadata --file data_mongo.json --jsonArray",
+  "comando_mongosh": "db.link_metadata.insertMany([...documentos...])"
+}

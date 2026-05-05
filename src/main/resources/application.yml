@@ -1,0 +1,69 @@
+spring:
+  # Configuración de Aplicación
+  application:
+    name: link-shortener
+
+  # Configuración de MySQL/JPA
+  datasource:
+    url: jdbc:mysql://localhost:3306/acortador_enlaces?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: root
+    password: 1234
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          fetch_size: 50
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+    show-sql: false
+    open-in-view: false
+
+  # Configuración de MongoDB
+  data:
+    mongodb:
+      host: localhost
+      port: 27017
+      database: acortador_enlaces
+
+  # Configuración de Redis
+  redis:
+    host: localhost
+    port: 6379
+    database: 0
+    timeout: 60000
+    jedis:
+      pool:
+        max-active: 100
+        max-idle: 50
+        min-idle: 20
+        max-wait: -1ms
+
+# Configuración del servidor
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.example.demo: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.data: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+# Información de la aplicación
+info:
+  app:
+    name: Link Shortener
+    description: Sistema de Acortador de Enlaces con Arquitectura Hexagonal
+    version: 1.0.0
+    author: Software Architect

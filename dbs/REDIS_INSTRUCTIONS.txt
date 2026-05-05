@@ -1,0 +1,170 @@
+================================================================================
+INSTRUCCIONES PARA PROBAR REDIS EN EL ACORTADOR DE ENLACES
+================================================================================
+
+REQUISITOS PREVIOS:
+- Redis instalado y funcionando en localhost:6379
+- Para Windows: usar Windows Subsystem for Linux (WSL) o Redis para Windows
+- Para macOS: brew install redis
+- Para Linux: sudo apt-get install redis-server
+
+================================================================================
+1. INICIAR EL SERVIDOR REDIS
+================================================================================
+
+# En Linux/macOS:
+redis-server
+
+# En Windows con WSL:
+wsl redis-server
+
+# O iniciar el servicio de Redis si está instalado como servicio
+
+================================================================================
+2. CONECTARSE A REDIS (en otra terminal)
+================================================================================
+
+redis-cli
+
+# Verificar que Redis responde:
+> ping
+PONG
+
+================================================================================
+3. VERIFICAR LA CONFIGURACIÓN DE CACHÉ
+================================================================================
+
+IMPORTANTE: La lógica de caché en el sistema funciona así:
+
+✅ SE CACHEA en Redis si:
+   - enlaceOriginal.length() >= 50 caracteres
+
+❌ NO SE CACHEA en Redis si:
+   - enlaceOriginal.length() < 50 caracteres
+
+TTL (Tiempo de Vida): 7 días (604800 segundos)
+Prefijo de clave: "link:"
+
+================================================================================
+4. PROBAR EL CACHÉ MANUALMENTE CON REDIS-CLI
+================================================================================
+
+# Conectarse a Redis:
+redis-cli
+
+# Ver todas las claves de caché de enlaces:
+> KEYS link:*
+
+# Ver los valores almacenados (enlace acortado):
+> GET link:https://www.ejemplo-super-largo.com/ruta/profunda/con/muchos/parametros/para/hacer/la/url/muy/extensa
+"ABC123"
+
+# Ver el TTL de una clave:
+> TTL link:https://www.ejemplo-super-largo.com/ruta/profunda/con/muchos/parametros/para/hacer/la/url/muy/extensa
+604800
+
+# Eliminar una clave manualmente:
+> DEL link:https://www.ejemplo-super-largo.com/...
+(integer) 1
+
+# Limpiar todo el caché:
+> FLUSHDB
+OK
+
+# Ver estadísticas de Redis:
+> INFO stats
+
+================================================================================
+5. FLUJO DE CACHÉ DURANTE LA OPERACIÓN
+================================================================================
+
+Cuando se crea un nuevo enlace acortado vía API:
+
+1. Validar entrada (URL, descripción)
+2. Generar hash único (Base62: 6-8 caracteres)
+3. Crear entidades (Link, LinkMetadata)
+4. EJECUCIÓN PARALELA ASINCRÓNICA:
+   ├─ Guardar en MySQL (LinkRepositoryAdapter)
+   ├─ Guardar en MongoDB (LinkMetadataRepositoryAdapter)
+   └─ Cachear en Redis (LinkCacheAdapter) -- SOLO si longitud >= 50
+5. Retornar LinkResponse con el enlace acortado
+
+EJEMPLO - URL LARGA (se cachea):
+POST /api/links
+{
+  "enlaceOriginal": "https://www.ejemplo-super-largo.com/ruta/profunda/con/muchos/parametros",
+  "enlaceImagen": "https://ejemplo.com/imagen.jpg",
+  "descripcion": "Esta es una descripción con más de cinco palabras para cumplir con la validación"
+}
+
+Resultado: 
+- ✅ Guardado en MySQL
+- ✅ Guardado en MongoDB
+- ✅ Almacenado en Redis (clave: link:https://www.ejemplo-super-largo...)
+
+EJEMPLO - URL CORTA (NO se cachea):
+POST /api/links
+{
+  "enlaceOriginal": "https://ejemplo.com",
+  "enlaceImagen": "https://ejemplo.com/imagen.jpg",
+  "descripcion": "Esta es una descripción con más de cinco palabras para cumplir"
+}
+
+Resultado:
+- ✅ Guardado en MySQL
+- ✅ Guardado en MongoDB
+- ❌ NO almacenado en Redis (longitud < 50)
+
+================================================================================
+6. RECUPERAR DEL CACHÉ DURANTE CONSULTA
+================================================================================
+
+Si una URL fue previamente cacheada, el sistema podría opcionalmente
+verificar Redis antes de consultar la base de datos (mejora de rendimiento).
+
+Esto se implementaría agregando un método en LinkApplicationService:
+
+public CompletableFuture<Optional<String>> getFromCache(String enlaceOriginal) {
+    return CompletableFuture.supplyAsync(() -> 
+        linkCache.getFromCache(enlaceOriginal)
+    );
+}
+
+================================================================================
+7. MONITOREO Y ESTADÍSTICAS
+================================================================================
+
+# Ver tamaño total del caché:
+redis-cli DBSIZE
+
+# Verificar memoria usada:
+redis-cli INFO memory
+
+# Ver información completa:
+redis-cli INFO
+
+================================================================================
+8. LIMPIAR Y RESETEAR
+================================================================================
+
+# Eliminar toda la base de datos Redis:
+redis-cli FLUSHALL
+
+# Eliminar solo la base de datos actual:
+redis-cli FLUSHDB
+
+# Detener Redis (desde el servidor):
+SHUTDOWN
+
+================================================================================
+9. VENTAJAS DE ESTA CONFIGURACIÓN DE CACHÉ
+================================================================================
+
+✅ Optimización selectiva: Solo cachea URLs largas que merecen el costo
+✅ TTL automático: Las claves se eliminan automáticamente después de 7 días
+✅ Sin bloqueos: El proceso es asincrónico con @Async
+✅ Recuperación elegante: Si Redis falla, el sistema continúa funcionando
+✅ Escalable: Soporta múltiples peticiones simultáneas
+✅ Auditable: Las claves usan el mismo prefijo para fácil identificación
+
+================================================================================
